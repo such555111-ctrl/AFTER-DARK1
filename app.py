@@ -31,6 +31,11 @@ def index(): return send_file("index.html")
 @app.get("/game.js")
 def js(): return send_file("game.js")
 
+@app.get("/<any(player,girl1,girl2,girl3,girl4,girl5,girl6):name>.glb")
+def model(name):
+    if not os.path.isfile(os.path.join(app.root_path, name + ".glb")): abort(404)
+    return send_file(name + ".glb", mimetype="model/gltf-binary")
+
 @app.route("/api/save", methods=["GET", "POST"])
 def save():
     check_owner()
