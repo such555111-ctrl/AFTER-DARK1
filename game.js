@@ -37,14 +37,15 @@ onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.s
 scene.add(new THREE.HemisphereLight(0x8c7bff,0x2a0f33,1));
 function mesh(g,c,x,y,z,glow){const m=new THREE.Mesh(g,glow?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m}
 const box=(w,h,d,c,x,y,z,g)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z,g);
-const ground=box(230,1,230,0x1a1726,0,-.5,0);
+const ground=box(350,1,350,0x1a1726,0,-.5,0);
 
 const places={'1,1':['🏨 Гостиница',0xff3d9a,'hotel'],'-1,0':['🍸 Клуб',0xa45bff,'club'],'0,-1':['👕 Одежда',0x47e5ff,'shop'],'1,-1':['🚗 Автосалон',0xffb02e,'cars'],'-1,1':['🏠 Квартира',0x5dff9b,'home'],'0,1':['📦 Курьерка',0xfff14a,'job']};
+Object.assign(places,{'3,2':['🍸 Клуб Neon',0xff3d9a,'club'],'-3,-2':['🍸 Клуб Velvet',0x47e5ff,'club']});let inClub=false;
 const spots=[],towers=[];
 const tex=[0,1,2,3].map(()=>{const c=document.createElement('canvas');c.width=128;c.height=256;const q=c.getContext('2d');q.fillStyle='#000';q.fillRect(0,0,128,256);
   for(let x=10;x<120;x+=20)for(let y=12;y<230;y+=22){q.fillStyle=Math.random()<.4?['#ffcf7a','#7ad8ff','#ff8fc8'][Math.random()*3|0]:'#0d0a18';q.fillRect(x,y,11,13)}
   return new THREE.CanvasTexture(c)});
-for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
   const p=places[i+','+j], x=i*30,z=j*30,h=p?8:10+Math.abs(i*7+j*13)%18;
   box(20,.25,20,0x35304a,x,.12,z);
   const b=box(18,h,18,0,x,h/2,z);b.material=new THREE.MeshLambertMaterial({color:p?0x4a3670:0x2c2350,emissive:0xffffff,emissiveMap:tex[Math.abs(i*3+j)%4],transparent:true});towers.push({b,x,z,h});
@@ -61,27 +62,34 @@ function makeCar(col){const g=new THREE.Group(),add=(geo,c,x,y,z,glow)=>{const m
   [-1,1].forEach(a=>{[-1.45,1.45].forEach(z=>add(new THREE.CylinderGeometry(.5,.5,.35,12),0x0c0c12,a*1.2,.5,z).rotation.z=Math.PI/2);
     add(B(.5,.25,.1),0xfff3c0,a*.75,.9,2.22,true);add(B(.5,.25,.1),0xff2030,a*.75,.9,-2.22,true)});
   scene.add(g);return g}
-function faceTex(skin,hair,fem,style){const c=document.createElement('canvas');c.width=512;c.height=256;const q=c.getContext('2d'),hex=n=>'#'+n.toString(16).padStart(6,'0');
+function faceTex(skin,hair,fem,style,closed){const c=document.createElement('canvas');c.width=512;c.height=256;const q=c.getContext('2d'),hex=n=>'#'+n.toString(16).padStart(6,'0');
   q.fillStyle=hex(skin);q.fillRect(0,0,512,256);
   const oval=(x,y,rx,ry,col)=>{q.fillStyle=col;q.beginPath();q.ellipse(x,y,rx,ry,0,0,7);q.fill()};
-  [-1,1].forEach(a=>{const x=128+a*27;if(fem){oval(x+a*14,148,15,9,'#ff6b7a33');oval(x,115,17,10,'#7a3b5e44')}
+  if(fem){const iris=['#4a8fe0','#8a4fc4','#2f9e74','#b0662c'][style%4];q.lineCap='round';
+    [-1,1].forEach(a=>{const x=128+a*28;oval(x+a*6,143,11,5,'#ff6b7a30');
+      if(!closed){oval(x,119,15,11,'#fff');oval(x,120,9,11,iris);oval(x,122,4.5,6,'#160d1c');oval(x-3,115,3.2,3.8,'#fff');oval(x+4,126,1.6,1.6,'#fff')}
+      q.strokeStyle='#1c0f14';q.lineWidth=4;q.beginPath();q.moveTo(x-a*15,117);q.quadraticCurveTo(x,closed?126:102,x+a*17,113);q.lineTo(x+a*22,109);q.stroke();
+      q.strokeStyle=hex(hair);q.lineWidth=2.5;q.beginPath();q.moveTo(x-13,98);q.quadraticCurveTo(x,93,x+13,98);q.stroke()});
+    q.strokeStyle='#a0605a';q.lineWidth=2;q.beginPath();q.moveTo(127,142);q.lineTo(130,144);q.stroke();
+    q.strokeStyle='#a8324f';q.lineWidth=3;q.beginPath();q.moveTo(118,163);q.quadraticCurveTo(128,171,138,163);q.stroke();
+  }else{[-1,1].forEach(a=>{const x=128+a*27;if(fem){oval(x+a*14,148,15,9,'#ff6b7a33');oval(x,115,17,10,'#7a3b5e44')}
     oval(x,119,13,7,'#fff');oval(x,119,6.5,6.5,['#3b6ea5','#5a361c','#3f7a4a'][style%3]);oval(x,119,3,3,'#111');oval(x+2,117,1.6,1.6,'#fff');
     q.strokeStyle='#1c0f0a';q.lineWidth=fem?3.5:2;q.beginPath();q.moveTo(x-14,118);q.quadraticCurveTo(x,107,x+14,118);if(fem)q.lineTo(x+a*19,111);q.stroke();
     q.strokeStyle=hex(hair);q.lineWidth=fem?3:5;q.beginPath();q.moveTo(x-15,103);q.quadraticCurveTo(x,95,x+15,102);q.stroke()});
   q.strokeStyle='#8a504055';q.lineWidth=2;q.beginPath();q.moveTo(122,143);q.quadraticCurveTo(128,148,134,143);q.stroke();
-  q.fillStyle=fem?'#c4385a':'#a5645a';q.beginPath();q.moveTo(111,164);q.quadraticCurveTo(121,154,128,159);q.quadraticCurveTo(135,154,145,164);q.quadraticCurveTo(128,179,111,164);q.fill();
-  q.strokeStyle='#6e1f33';q.lineWidth=1.5;q.beginPath();q.moveTo(111,164);q.quadraticCurveTo(128,167,145,164);q.stroke();
+  q.fillStyle='#a5645a';q.beginPath();q.moveTo(111,164);q.quadraticCurveTo(121,154,128,159);q.quadraticCurveTo(135,154,145,164);q.quadraticCurveTo(128,179,111,164);q.fill();
+  q.strokeStyle='#6e1f33';q.lineWidth=1.5;q.beginPath();q.moveTo(111,164);q.quadraticCurveTo(128,167,145,164);q.stroke();}
   const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
 function person(c,x,z,hair,style=0){const g=new THREE.Group(),fem=hair!==undefined,skin=[0xf1c7a8,0xe8b48f,0xf6d3bd][style%3],hc=fem?hair:0x2b1b12;
   const part=(geo,col,px,py,pz,to=g,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:col,roughness:.65}));m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.castShadow=true;to.add(m);return m};
   const ball=(r)=>new THREE.SphereGeometry(r,20,16),lathe=pts=>new THREE.LatheGeometry(pts.map(([a,b])=>new THREE.Vector2(a,b)),24);
   part(lathe(fem?[[0,1.02],[.48,1.04],[.36,1.45],[.23,1.7],[.34,2.02],[.3,2.18],[.1,2.24],[0,2.24]]:[[0,1.08],[.33,1.1],[.3,1.5],[.45,2.05],[.35,2.2],[0,2.25]]),c,0,0,0,g,1,1,.72);
   part(new THREE.CylinderGeometry(.09,.11,.2,12),skin,0,2.29,0);
-  const head=part(new THREE.SphereGeometry(.29,48,32),0xffffff,0,2.6,0,g,.92,1.12,.95);head.material.map=faceTex(skin,hc,fem,style);
+  const head=part(new THREE.SphereGeometry(.29,48,32),0xffffff,0,2.6,0,g,.92,1.12,.95);head.material.map=faceTex(skin,hc,fem,style);if(fem)g.face=[head.material.map,faceTex(skin,hc,fem,style,true)];
   part(ball(.035),skin,0,2.56,.275,g,.8,1.3,1);[-1,1].forEach(a=>part(ball(.06),skin,a*.265,2.6,0,g,.5,1.2,.8));
   // Face details sit just above the painted face texture: glossy eyes, brows and a subtle smile.
   g.blinkParts=[];
-  [-1,1].forEach(a=>{
+  if(!fem)[-1,1].forEach(a=>{
     const eye=part(new THREE.SphereGeometry(.052,16,12),0xfaf7f4,a*.105,2.635,.255,g,1,.62,.34);
     part(new THREE.SphereGeometry(.027,16,12),style%3===0?0x4777a8:style%3===1?0x65432d:0x39765b,a*.105,2.635,.276,g,1,1,.35);
     part(ball(.012),0x111018,a*.105,2.635,.286,g,1,1,.35);
@@ -91,7 +99,8 @@ function person(c,x,z,hair,style=0){const g=new THREE.Group(),fem=hair!==undefin
     const brow=part(new THREE.CylinderGeometry(.012,.012,.085,8),hc,a*.11,2.72,.252,g,1,1,.7);brow.rotation.z=-a*.12;
   });
   part(new THREE.SphereGeometry(.025,12,8),skin,0,2.59,.286,g,.55,.8,.55);
-  const smile=part(new THREE.TorusGeometry(.045,.007,6,16,Math.PI),0x8e4653,0,2.535,.274,g,1,.55,.35);smile.rotation.z=Math.PI;
+  const smile=!fem&&part(new THREE.TorusGeometry(.045,.007,6,16,Math.PI),0x8e4653,0,2.535,.274,g,1,.55,.35);if(smile)smile.rotation.z=Math.PI;
+  if(fem)[-2,-1,0,1,2].forEach(i=>{const b=part(new THREE.ConeGeometry(.065,.17,8),hc,i*.09,2.82-Math.abs(i)*.012,.255-Math.abs(i)*.028,g,1,1,.4);b.rotation.z=Math.PI+i*.14});
   part(new THREE.SphereGeometry(.33,24,16,0,Math.PI*2,0,Math.PI*.4),hc,0,2.64,-.02,g,1,1.1,1.05).rotation.x=-.25;
   if(fem){part(ball(.3),hc,0,2.55,-.11,g,1.15,1.2,.7);
     if(style%3===0)part(new THREE.CylinderGeometry(.26,.34,.75,20),hc,0,2.15,-.2,g,1,1,.45);
@@ -138,6 +147,7 @@ const walk=(m,t,on)=>{
   m.head.rotation.x=on?-.025:Math.sin(t/1100+m.phase)*.025;
   m.limbs[2].rotation.z=(m.fem?.1:-.1)+(on?swing*.10:Math.sin(t/1050+m.phase)*.025);
   m.limbs[3].rotation.z=(m.fem?-.1:.1)+(on?-swing*.10:Math.sin(t/1050+m.phase+1)*.025);
+  if(m.face)m.head.material.map=m.face[m.blinking>0?1:0];
   // Random natural blinks; eyelids briefly cover the eyes.
   m.blinkClock-=.016;
   if(m.blinkClock<=0&&m.blinking<=0){m.blinking=.16;m.blinkClock=2.4+Math.random()*3.2}
@@ -176,13 +186,13 @@ function story(g){S.story=S.story||{};S.told=S.told||{};const n=S.story[g.n]||0,
   const answer=ok=>()=>{S.told[g.n]=S.day;S.story[g.n]=n+(ok?1:0);S.love[g.n]=Math.max(0,Math.min(100,(S.love[g.n]||0)+(ok?18:-5)));if(ok)awardXP(15,'Доверие');save();talk(g,ok?'Она смотрит тебе в глаза чуть дольше обычного.':'Она отводит взгляд.')};
   const opts=[[q[1],answer(true)],[q[2],answer(false)]];if(Math.random()<.5)opts.reverse();win(g.n+': '+q[0],opts)}
 // дороги, фонари, трафик
-for(let k=-4;k<=3;k++){const r=k*30+15;for(let d=-100;d<=100;d+=8){box(.3,.05,3,0x8d87a8,r,.02,d,true);box(3,.05,.3,0x8d87a8,d,.02,r,true)}}
-for(let i=-4;i<=3;i++)for(let j=-4;j<=3;j++){const x=i*30+20,z=j*30+20;box(.2,5,.2,0x555068,x,2.5,z);mesh(new THREE.SphereGeometry(.45,8,8),0xffd98a,x,5,z,true)}
+for(let k=-6;k<=5;k++){const r=k*30+15;for(let d=-160;d<=160;d+=8){box(.3,.05,3,0x8d87a8,r,.02,d,true);box(3,.05,.3,0x8d87a8,d,.02,r,true)}}
+for(let i=-6;i<=5;i++)for(let j=-6;j<=5;j++){const x=i*30+20,z=j*30+20;box(.2,5,.2,0x555068,x,2.5,z);mesh(new THREE.SphereGeometry(.45,8,8),0xffd98a,x,5,z,true)}
 const traffic=[...Array(10)].map((_,i)=>({m:makeCar([0x47e5ff,0xffb02e,0xdddde8,0xa45bff][i%4]),v:(i%2?-1:1)*(9+i%4*3)}));
 traffic.forEach((c,i)=>{c.m.position.set(i*23-100,0,(i%7-3)*30+(i%2?18:12));c.m.rotation.y=c.v>0?Math.PI/2:-Math.PI/2});
 const map=document.createElement('canvas');map.width=map.height=110;map.style.cssText='position:fixed;right:10px;top:100px;background:#1f1140cc;border-radius:10px';document.body.append(map);
 const mc=map.getContext('2d');
-function drawMap(){mc.clearRect(0,0,110,110);const dot=(x,z,c,r)=>{mc.fillStyle=c;mc.fillRect(55+x/2-r,55+z/2-r,r*2,r*2)};
+function drawMap(){mc.clearRect(0,0,110,110);const dot=(x,z,c,r)=>{mc.fillStyle=c;mc.fillRect(55+x/3.2-r,55+z/3.2-r,r*2,r*2)};
   spots.forEach(s=>dot(s.x,s.z,'#'+places[Math.round(s.x/30)+','+Math.round((s.z-11)/30)][1].toString(16).padStart(6,'0'),3));
   girls.forEach(g=>dot(g.m.position.x,g.m.position.z,'#ff3d9a',2));if(job)dot(job.x,job.z,'#fff14a',4);dot(me.position.x,me.position.z,'#fff',3)}
 // задания по порядку
@@ -288,24 +298,26 @@ function talk(g,msg){focus=g.m;focus.rotation.y=0;const love=S.love[g.n]||0;
     win(`${g.n}: «Я хочу провести с тобой вечер. Только если ты тоже этого хочешь. В любой момент мы можем остановиться».`,
       [['💞 Согласиться',()=>{S.money-=cost;save();close();startRomance(g,cost)}],
        ['Не сейчас',()=>talk(g,'Она улыбается: «Конечно. Спасибо, что спросил(а)»')]])};
-  b.unshift(['🗣 Поговорить по душам',()=>story(g)]);
-  b.push([`💵 Пригласить на вечер, ${g.price}$`,()=>date(g.price)]);
+  b.unshift(['🗣 Поговорить по душам',()=>story(g)],['🌆 Позвать на свидание',()=>invite(g)]);
+  if(g.price)b.push([`💵 Пригласить на вечер, ${g.price}$`,()=>date(g.price)]);
+  relation(g,b);
+  b.unshift(['✍️ Написать своими словами',()=>chat(g)]);
   b.push(['💐 Подарить цветы, 50$',()=>{S.gift=S.gift||{};if(S.gift[g.n]===S.day)return talk(g,'Цветы уже были этой ночью.');if(S.money<50)return talk(g,'Не хватает денег.');S.money-=50;S.gift[g.n]=S.day;S.love[g.n]=Math.min(100,love+8);awardXP(4,'Подарок');hud();save();talk(g,'Ей приятно.')}]);
   if(love>=60)b.push(['💞 Интимный вечер (18+)',()=>date(0)]);
   win(`${g.n}, ${g.a} лет (18+) — ${g.t}. Симпатия ${love}/100. ${msg||''}`,b)}
 function buy(cost,fn){if(S.money<cost)return win('Не хватает денег. Заработай в курьерке.',[]);S.money-=cost;fn();hud();save();close()}
-const road=()=>(Math.floor(Math.random()*6)-3)*30+15;
+const road=()=>(Math.floor(Math.random()*10)-5)*30+15;
 function setJob(o){let x,z;do{x=road();z=road()}while(Math.hypot(x-me.position.x,z-me.position.z)<30);job={x,z,start:performance.now(),...o};beacon.position.set(job.x,15,job.z);beacon.visible=true;hud()}
 function toast(t){const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#1f1140ee;padding:12px 18px;border-radius:12px;text-align:center;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2500)}
 function finishJob(){const j=job;job=null;beacon.visible=false;
   if(j.pickup){setJob({taxi:true});return toast('Пассажир в машине. Вези к жёлтому маяку.')}
-  const fast=performance.now()-j.start<20000?100:0,pay=(j.taxi?300:S.car?220:150)+fast;S.money+=pay;S.xp=(S.xp||0)+25+(fast?10:0);toast(`+${pay}$ · +${25+(fast?10:0)} XP`+(fast?' · бонус за скорость':''));hud();save()}
+  const fast=performance.now()-j.start<20000?100:0,pay=(j.taxi?300:S.car?220:150)+fast+(S.boost===S.day?50:0);S.money+=pay;S.xp=(S.xp||0)+25+(fast?10:0);toast(`+${pay}$ · +${25+(fast?10:0)} XP`+(fast?' · бонус за скорость':''));hud();save()}
 const arrowGeo=new THREE.ConeGeometry(.6,1.8,8);arrowGeo.rotateX(Math.PI/2);const arrow=mesh(arrowGeo,0xfff14a,0,4.5,0,true);arrow.visible=false;
 function use(s){
  if(s.type==='job')win('Заказы по ночному городу. Быстрее 20 секунд: бонус 100$.',[['Доставка',()=>{close();setJob()}],...(S.car?[['🚕 Такси, 300$',()=>{close();setJob({pickup:true})}]]:[])]);
  if(s.type==='shop')win('Новый образ: харизма +1, 200$.',[['Голубой',0x47e5ff],['Белый',0xffffff],['Красный',0xff2244]].map(([n,c])=>[n,()=>buy(200,()=>{S.color=c;S.charm++;paint()})]));
- if(s.type==='cars')win(S.car?'Машина уже твоя.':'Спорткар: 1500$.',S.car?[]:[['Купить',()=>buy(1500,()=>S.car=true)]]);
- if(s.type==='club')win('Вечер в клубе: харизма +1, 100$. Здесь проходят особые события.',[['Потанцевать',()=>buy(100,()=>{S.charm++;awardXP(8,'Танцы')})],['Познакомиться с диджеем',()=>{close();awardXP(5,'Новые знакомства');toast('Диджей пригласил тебя на закрытый сет в следующую ночь.')}]]);
+ if(s.type==='cars')win('Автосалон. Чем круче машина, тем проще подкатить.',cars.map(([n,cost],k)=>[`${n}, ${cost}$`,()=>buy(cost,()=>{S.car=true;S.carType=k;setCar()})]));
+ if(s.type==='club')win(s.name+'. Вход 50$.',[['Зайти внутрь',()=>enterClub()]]);
  if(s.type==='home')win(S.pent?'Твой пентхаус.':'Твоя квартира.',[['Лечь спать',()=>night('Ты отсыпаешься до следующей ночи.')],...(S.pent?[]:[['Обустроить пентхаус, 2000$ (харизма +5)',()=>buy(2000,()=>{S.pent=true;S.charm+=5})]])]);
  if(s.type==='hotel')win('Гостиница. Сюда приезжают после удачных свиданий.',[]);
 }
@@ -326,7 +338,7 @@ el.onpointermove=e=>{
   else{const other=[...look].find(([id])=>id!==e.pointerId)[1];dist=Math.max(9,Math.min(34,dist+(Math.hypot(o[0]-other[0],o[1]-other[1])-Math.hypot(e.clientX-other[0],e.clientY-other[1]))*.08))}
   look.set(e.pointerId,[e.clientX,e.clientY])};
 el.onpointerup=el.onpointercancel=e=>{look.delete(e.pointerId);if(e.pointerId===stick){stick=null;jx=jy=0;knob.style.transform='';joy.style.opacity=.4}};
-const blocked=(x,z)=>Math.abs(x)>104||Math.abs(z)>104||(Math.abs(x-Math.round(x/30)*30)<10&&Math.abs(z-Math.round(z/30)*30)<10);
+const blocked=(x,z)=>inClub?Math.abs(x-400)>13||Math.abs(z)>13:Math.abs(x)>164||Math.abs(z)>164||(Math.abs(x-Math.round(x/30)*30)<10&&Math.abs(z-Math.round(z/30)*30)<10);
 const near=(a,x,z,d)=>Math.hypot(a.x-x,a.z-z)<d;
 let prev=0,target=null;
 function loop(t){
@@ -335,14 +347,15 @@ function loop(t){
     const ix=jx+(keys.KeyD?1:0)-(keys.KeyA?1:0),iz=jy+(keys.KeyS?1:0)-(keys.KeyW?1:0),run=Math.hypot(jx,jy)>.97||keys.ShiftLeft;
     let x=ix*Math.cos(yaw)+iz*Math.sin(yaw),z=-ix*Math.sin(yaw)+iz*Math.cos(yaw),v;
     if(ix||iz)dest=null;else if(dest){const dx=dest.x-p.x,dz=dest.z-p.z,l=Math.hypot(dx,dz);if(l<.7||(blocked(p.x+dx/l,p.z)&&blocked(p.x,p.z+dz/l)))dest=null;else{x=dx/l;z=dz/l}}
-    v=(driving?28:run||sprint?15:8)*dt/Math.max(1,Math.hypot(x,z));
+    v=(driving?28+(S.carType||0)*5:run||sprint?15:8)*dt/Math.max(1,Math.hypot(x,z));
     if(!blocked(p.x+x*v,p.z))p.x+=x*v;if(!blocked(p.x,p.z+z*v))p.z+=z*v;
     if(x||z)car.rotation.y=me.rotation.y=Math.atan2(x,z);
   }
   car.position.set(p.x,0,p.z);car.visible=driving&&!focus;me.visible=!driving;
-  girls.forEach((g,i)=>{const on=!near(p,g.m.position.x,g.m.position.z,6);if(on){g.m.position.z=g.z+Math.sin(t/3000+i)*6;g.m.rotation.y=Math.cos(t/3000+i)>0?0:Math.PI}walk(g.m,t,on)});
+  girls.forEach((g,i)=>{if(g.club){const busy=focus===g.m;if(!busy)g.m.rotation.y=Math.sin(t/600+i*2)*1.2;walk(g.m,t*.7+i*90,!busy);return}const on=!near(p,g.m.position.x,g.m.position.z,6);if(on){g.m.position.z=g.z+Math.sin(t/3000+i)*6;g.m.rotation.y=Math.cos(t/3000+i)>0?0:Math.PI}walk(g.m,t,on)});
+  club(t,p);
   walk(me,t,(dest||jx||jy||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)&&$('win').style.display!=='block');
-  traffic.forEach(c=>{c.m.position.x+=c.v*dt;if(Math.abs(c.m.position.x)>110)c.m.position.x=-Math.sign(c.v)*110});
+  traffic.forEach(c=>{c.m.position.x+=c.v*dt;if(Math.abs(c.m.position.x)>170)c.m.position.x=-Math.sign(c.v)*170});
   extra(t,dt,p);
   animate(dt);
   sounds(t,$('win').style.display!=='block'&&!!(dest||jx||jy||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD));
@@ -351,17 +364,17 @@ function loop(t){
   if(ready){checkGoal();drawMap()}
   if(job&&near(p,job.x,job.z,4))finishJob();
   const g=girls.find(g=>near(p,g.m.position.x,g.m.position.z,4)),s=spots.find(s=>near(p,s.x,s.z,4));
-  target=g?['💬 '+g.n,()=>talk(g,g.n+': '+greet[Math.random()*greet.length|0])]:s?[s.name,()=>use(s)]:S.car?[driving?'🚶 Выйти':'🚗 Сесть в машину',()=>driving=!driving]:null;
+  target=g&&driving?['😎 Подкатить: '+g.n,()=>hit(g)]:inClub&&!g&&p.z>9?['🚪 Выйти из клуба',leaveClub]:inClub&&!g&&p.z<-8?['🍹 Бар и танцы, 100$',()=>win('Бар.',[['Потанцевать: харизма +1',()=>buy(100,()=>{S.charm++})]])]:g?['💬 '+g.n,()=>talk(g,g.n+': '+hello(g))]:s?[s.name,()=>use(s)]:S.car&&!inClub?[driving?'🚶 Выйти':'🚗 Сесть в машину',()=>driving=!driving]:null;
   const a=$('act');a.style.display=target&&ready?'block':'none';if(target&&a.textContent!==target[0])a.textContent=target[0];
   const goal=new THREE.Vector3(p.x+Math.sin(yaw)*dist,dist*1.05,p.z+Math.cos(yaw)*dist);cam.position.lerp(goal,Math.min(1,dt*10));cam.lookAt(p.x,1.5,p.z);
   towers.forEach(o=>{const hid=[.2,.4,.6,.8,1].some(k=>Math.abs(p.x+(cam.position.x-p.x)*k-o.x)<10&&Math.abs(p.z+(cam.position.z-p.z)*k-o.z)<10&&cam.position.y*k<o.h+2);o.b.material.opacity=hid?.25:1});
   if(focus){cam.position.set(focus.position.x,3,focus.position.z+6.5);cam.lookAt(focus.position.x,.7,focus.position.z);me.visible=false}R.render(scene,cam);
 }
 // деревья
-for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)[[-9,9],[9,9]].forEach(([a,b])=>{const x=i*30+a,z=j*30+b;mesh(new THREE.CylinderGeometry(.18,.25,1.8,8),0x4a3128,x,1.1,z);mesh(new THREE.IcosahedronGeometry(1.2,1),(i+j)%2?0x1f6b52:0x2a7a46,x,2.8,z)});
+for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)[[-9,9],[9,9]].forEach(([a,b])=>{const x=i*30+a,z=j*30+b;mesh(new THREE.CylinderGeometry(.18,.25,1.8,8),0x4a3128,x,1.1,z);mesh(new THREE.IcosahedronGeometry(1.2,1),(i+j)%2?0x1f6b52:0x2a7a46,x,2.8,z)});
 // Уличные фонари и локальные световые пятна делают кварталы глубже.
 const lampGlow=new THREE.MeshBasicMaterial({color:0xffd99a});
-for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)if((i+j)%2===0){
+for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++)if((i+j)%2===0){
   const x=i*30+13,z=j*30+13;
   mesh(new THREE.CylinderGeometry(.07,.11,5.2,8),0x282638,x,2.6,z);
   const arm=mesh(new THREE.BoxGeometry(.85,.08,.08),0x383044,x-.35,5.05,z);arm.rotation.y=.2;
@@ -375,8 +388,8 @@ const drops=new Float32Array(1800);for(let i=0;i<1800;i+=3){drops[i]=Math.random
 const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(drops,3));
 const rain=new THREE.Points(rg,new THREE.PointsMaterial({color:0x9fc8ff,size:.12,transparent:true,opacity:.7}));scene.add(rain);
 function extra(t,dt,p){
-  folk.forEach(f=>{const q=f.m.position;q.z+=f.v*dt;if(Math.abs(q.z)>105)q.z=-Math.sign(f.v)*105;f.m.rotation.y=f.v>0?0:Math.PI;walk(f.m,t,true)});
-  rain.visible=!focus&&(S.weather==='rain'||(S.weather==='auto'&&S.day%3===0));rain.position.set(p.x,0,p.z);
+  folk.forEach(f=>{const q=f.m.position;q.z+=f.v*dt;if(Math.abs(q.z)>165)q.z=-Math.sign(f.v)*165;f.m.rotation.y=f.v>0?0:Math.PI;walk(f.m,t,true)});
+  rain.visible=!inClub&&(!focus&&(S.weather==='rain'||(S.weather==='auto'&&S.day%3===0)));rain.position.set(p.x,0,p.z);
   for(let i=1;i<1800;i+=3){drops[i]-=25*dt;if(drops[i]<0)drops[i]+=30}rg.attributes.position.needsUpdate=true}
 // телефон и музыка
 function topButton(text,top,fn){const b=document.createElement('button');b.textContent=text;b.style.cssText=`position:fixed;right:10px;top:${top+44}px;margin:0;padding:8px 12px`;b.onclick=fn;document.body.insertBefore(b,$('win'));return b}
@@ -392,7 +405,7 @@ topButton('🎙 Тембр',446,()=>{voiceMood=(voiceMood+1)%voiceMoodNames.leng
 topButton('📱',174,()=>{if(!ready)return;const known=girls.filter(g=>S.love[g.n]>0);
   win(known.length?'Контакты. Позвать на улицу можно при симпатии 40.':'Контактов пока нет. Познакомься с кем-нибудь.',known.map(g=>[`${g.n} ❤ ${S.love[g.n]}`,()=>{
     if(S.love[g.n]<40)return win(g.n+': «Мы ещё мало знакомы».',[]);
-    g.x=Math.max(-3,Math.min(2,Math.round((me.position.x-15)/30)))*30+15;g.z=Math.max(-95,Math.min(95,me.position.z));g.m.position.set(g.x,0,g.z);
+    g.club=false;g.x=Math.max(-5,Math.min(4,Math.round((me.position.x-15)/30)))*30+15;g.z=Math.max(-155,Math.min(155,me.position.z));g.m.position.set(g.x,0,g.z);
     win(g.n+': «Я на соседней улице, найди меня».',[])}]))});
 // Журнал игрока: прогресс, ежедневная награда, погода и достижения.
 const journal=topButton('📒 Журнал',490,()=>{
@@ -412,7 +425,7 @@ const journal=topButton('📒 Журнал',490,()=>{
     }],
     [`🌦 Погода: ${S.weather==='rain'?'Дождь':S.weather==='clear'?'Ясно':'Авто'}`,()=>{
       S.weather=S.weather==='auto'?'rain':S.weather==='rain'?'clear':'auto';
-      rain.visible=S.weather==='rain'||(S.weather==='auto'&&S.day%3===0);
+      rain.visible=!inClub&&(S.weather==='rain'||(S.weather==='auto'&&S.day%3===0));
       toast('Режим погоды: '+(S.weather==='rain'?'дождь':S.weather==='clear'?'ясно':'автоматически'));save();
     }],
     [`🗺 Мини-карта: ${map.style.display==='none'?'выключена':'включена'}`,()=>{map.style.display=map.style.display==='none'?'block':'none';toast('Мини-карта обновлена')}],
@@ -435,7 +448,7 @@ const moon=new THREE.DirectionalLight(0x9db4ff,.55);moon.castShadow=true;moon.sh
 mesh(new THREE.SphereGeometry(7,24,24),0xfff1d0,-90,75,-170,true).material.fog=false;
 const gc=document.createElement('canvas');gc.width=gc.height=64;{const q=gc.getContext('2d'),g=q.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#ffd98aaa');g.addColorStop(1,'#ffd98a00');q.fillStyle=g;q.fillRect(0,0,64,64)}
 const glowMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(gc),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}),glowGeo=new THREE.PlaneGeometry(11,11);glowGeo.rotateX(-Math.PI/2);
-for(let i=-4;i<=3;i++)for(let j=-4;j<=3;j++){const m=new THREE.Mesh(glowGeo,glowMat);m.position.set(i*30+20,.3,j*30+20);scene.add(m)}
+for(let i=-6;i<=5;i++)for(let j=-6;j<=5;j++){const m=new THREE.Mesh(glowGeo,glowMat);m.position.set(i*30+20,.3,j*30+20);scene.add(m)}
 // управление: тап по земле, бег, камера
 let dest=null,sprint=false,tap=null;
 const ringGeo=new THREE.RingGeometry(.6,.9,24);ringGeo.rotateX(-Math.PI/2);const marker=mesh(ringGeo,0x47e5ff,0,.35,0,true);marker.visible=false;
@@ -452,10 +465,15 @@ let voicesEnabled=true;
 function say(text,m){
   if(!voicesEnabled)return;
   const q=(text.match(/[«“]([^»”]+)[»”]/)||[])[1],syn=window.speechSynthesis;
-  if(!q||!syn)return;
+  if(!syn)return;
+  const ja=/отводит/.test(text)?'もう…':/приятно|дольше|улыбается/.test(text)?'ふふ、ありがとう！':greet.some(x=>text.includes(x))?'こんばんは！':null;
+  if(!q&&!ja)return;
   syn.cancel();
+  const jv=syn.getVoices().find(v=>v.lang.toLowerCase().startsWith('ja'));
+  if(ja&&jv){const e=new SpeechSynthesisUtterance(ja);e.voice=jv;e.lang=jv.lang;e.pitch=1.2;syn.speak(e)}
+  if(!q)return;
   const u=new SpeechSynthesisUtterance(q),v=syn.getVoices().filter(v=>v.lang.toLowerCase().startsWith('ru'));
-  const i=Math.max(0,girls.findIndex(g=>g.m===m));
+  const i=Math.max(0,girls.findIndex(g=>g.m===m))%6;
   u.lang='ru-RU';u.voice=v.find(v=>/milena|irina|svetlana|katya|female/i.test(v.name))||v[0]||null;
   const basePitch=[1.12,1.02,1.16,.99,1.1,1.04][i],baseRate=[.97,.91,1.04,.94,.96,1.0][i];
   u.pitch=basePitch+([0,.12,-.05][voiceMood]);u.rate=baseRate+([0,-.07,.08][voiceMood]);u.volume=.94;
@@ -491,13 +509,105 @@ if(THREE.GLTFLoader)[me,...girls.map(g=>g.m)].forEach((holder,i)=>new THREE.GLTF
   if(idle)idle.play();actors.push({holder,mix,idle,go,now:idle,last:holder.position.clone()})},undefined,()=>{}));
 function animate(dt){actors.forEach(a=>{const next=a.holder.position.distanceTo(a.last)>.01?a.go:a.idle;a.last.copy(a.holder.position);
   if(next&&next!==a.now){a.now.fadeOut(.2);next.reset().fadeIn(.2).play();a.now=next}a.mix.update(dt)})}
+// свидания: вкус у каждой свой, раз за ночь
+const places2=[['☕ Кофейня',60],['🎬 Кино',90],['🌉 Прогулка по набережной',0]];
+const taste={'Алиса':2,'Марина':0,'Вика':1,'Диана':1,'Соня':2,'Кира':2};
+const talks=[['«Здесь уютно. О чём мечтаешь ты?»','Рассказать честно',10,'Отшутиться',3],
+ ['«Как тебе финал? Я бы всё переписала».','Спросить, как именно',10,'Сказать, что уснул',-4],
+ ['«Смотри, как город отражается в воде».','Помолчать вместе',10,'Проверить телефон',-6]];
+const change=(g,d)=>{S.love[g.n]=Math.max(0,Math.min(100,(S.love[g.n]||0)+d));save()};
+function invite(g){S.out=S.out||{};
+  if((S.love[g.n]||0)<20)return talk(g,'«Давай сначала поболтаем».');
+  if(S.out[g.n]===S.day)return talk(g,'«Мы уже гуляли этой ночью».');
+  win('Куда позвать? '+g.n+': '+g.t+'.',places2.map(([name,cost],k)=>[`${name}${cost?', '+cost+'$':''}`,()=>{
+    if(S.money<cost)return talk(g,'Не хватает денег.');S.money-=cost;S.out[g.n]=S.day;const fav=taste[g.n]===k;change(g,fav?12:4);hud();
+    const [line,a,x,b,y]=talks[k],end=d=>()=>{change(g,d);talk(g,d>5?'«Спасибо за вечер. Мне правда понравилось».':'«Ладно, в другой раз будет лучше».')};
+    win((fav?'Ты угадал: это её любимое место. ':'')+g.n+': '+line,[[a,end(x)],[b,end(y)]])}]))}
+// случайные ночные события
+const events=[
+ ['Прохожий потерял кошелёк.',[['Вернуть владельцу',()=>{S.charm++;return 'Он благодарит тебя. Харизма +1.'}],['Пройти мимо',()=>'Ты идёшь дальше.']]],
+ ['Уличный музыкант играет твою любимую мелодию.',[['Бросить 20$',()=>{if(S.money<20)return 'В карманах пусто.';S.money-=20;S.boost=S.day;return 'Настроение отличное: доставки этой ночью дороже на 50$.'}],['Послушать и уйти',()=>'Приятная минута.']]],
+ ['Таксист просит подменить его на один рейс.',[['Помочь',()=>{S.money+=120;return 'Заработано 120$.'}],['Отказаться',()=>'Не в этот раз.']]],
+ ['Незнакомец предлагает пари: угадай, орёл или решка, ставка 100$.',['Орёл','Решка'].map(side=>[side,()=>{if(S.money<100)return 'Нечего ставить.';const ok=Math.random()<.5;S.money+=ok?100:-100;return ok?'Угадал! +100$.':'Мимо. -100$.'}])]];
+setInterval(()=>{if(!ready||focus||$('win').style.display==='block'||$('fade').style.opacity==='1'||Math.random()>.5)return;
+  const [text,opts]=events[Math.random()*events.length|0];dest=null;jx=jy=0;
+  win(text,opts.map(([t,f])=>[t,()=>{const r=f();hud();save();win(r,[])}]))},45000);
+// клуб внутри
+const tiles=[];box(30,1,30,0x140a22,400,-.5,0);
+for(let i=0;i<6;i++)for(let j=0;j<6;j++)tiles.push(box(3.8,.1,3.8,0xff3d9a,390+i*4,.06,-10+j*4,true));
+box(30,3,.5,0x2a1446,400,1.5,-14.5);box(.5,3,30,0x2a1446,385.5,1.5,0);box(.5,3,30,0x2a1446,414.5,1.5,0);box(10,1.4,1.5,0xffb02e,400,.7,-12,true);
+['Лера','Ника','Ева','Мила','Яна','Злата','Арина','Кристина'].forEach((n,i)=>{
+  const g={n,a:22+i,c:[0xff3d9a,0x47e5ff,0xffd14a,0xa45bff,0xff5a5a,0x3dffd0,0xffffff,0xff8fd0][i],x:391+(i%4)*6,z:i<4?-5:3,like:i%3,price:0,club:true,t:['любит танцы','ценит юмор','ищет серьёзные отношения','обожает скорость'][i%4]};
+  g.m=person(g.c,g.x,g.z,[0x2b1b12,0xf0d58a,0xc4561f,0x111111,0x8a2be2,0x7a3b1e][i%6],i);girls.push(g);taste[n]=i%3;
+  stories[n]={m:'«Это была лучшая ночь за долгое время».',s:[['«Ты часто здесь бываешь?»','Сегодня не зря пришёл.','Да каждый день, скукота.'],['«Мне нужен честный человек. Ты такой?»','Стараюсь. Проверь.','Смотря когда.'],['«Что для тебя отношения?»','Быть рядом и не врать.','Без обязательств.']]}});
+let back=null;
+function enterClub(){if(S.money<50)return win('Не хватает денег.',[]);S.money-=50;back=me.position.clone();inClub=true;driving=false;dest=null;me.position.set(400,0,9);yaw=0;close();hud();save()}
+function leaveClub(){inClub=false;dest=null;me.position.copy(back)}
+function club(t,p){map.style.display=inClub?'none':'block';if(!inClub)return;rain.visible=false;tiles.forEach((m,i)=>m.material.color.setHSL(((i%7)/7+t/4000)%1,.8,.32))}
+// машины
+const cars=[['Спорткар',1500,0xff2244,[1,1,1]],['Внедорожник',3000,0x1f2937,[1.15,1.35,1.05]],['Суперкар',6000,0xffc400,[1.05,.8,1.2]]];
+function setCar(){const c=cars[S.carType||0];car.children[0].material.color.set(c[2]);car.scale.set(...c[3])}
+function hit(g){S.hit=S.hit||{};if(S.hit[g.n]===S.day)return toast('Уже подкатывал этой ночью.');S.hit[g.n]=S.day;
+  const ok=Math.random()<.35+(S.carType||0)*.2+S.charm*.03;if(ok){S.love[g.n]=Math.min(100,(S.love[g.n]||0)+8+(S.carType||0)*4);driving=false}
+  const t=ok?'«Классная тачка. Давай пообщаемся».':'«Машиной меня не удивишь».';save();say(t,g.m);win(g.n+': '+t,ok?[['Подойти поговорить',()=>talk(g)]]:[])}
+// отношения и ревность
+function relation(g,b){S.dating=S.dating||[];
+  if(S.dating.includes(g.n))b.unshift(['💔 Расстаться (вы встречаетесь ❤️)',()=>{S.dating=S.dating.filter(n=>n!==g.n);S.love[g.n]=20;save();talk(g,'«Что ж. Прощай».')}]);
+  else if((S.love[g.n]||0)>=60)b.unshift(['💞 Предложить встречаться',()=>{S.dating.push(g.n);save();talk(g,'«Да. Но учти: делить тебя я ни с кем не буду».')}])}
+const seen={};let carSet=false;
+setInterval(()=>{if(!ready)return;if(!carSet){carSet=true;setCar()}
+  girls.forEach(g=>{const v=S.love[g.n]||0;
+    if(g.n in seen&&v>seen[g.n])(S.dating||[]).filter(n=>n!==g.n).forEach(n=>{const ex=girls.find(x=>x.n===n),near2=ex.m.position.distanceTo(me.position)<35;
+      if(!near2&&Math.random()>.25)return;S.dating=S.dating.filter(x=>x!==n);S.love[n]=seen[n]=20;save();
+      const t=near2?'«Я всё видела. Между нами всё кончено».':'«Мне рассказали про тебя. Мы расстаёмся».';say(t,ex.m);toast(`💔 ${n}: ${t}`)});
+    seen[g.n]=S.love[g.n]||0})},1000);
+// крыши и рекламные щиты
+towers.forEach((o,i)=>{if(i%3===0){box(.25,4,.25,0x777099,o.x+4,o.h+2,o.z-4);box(.6,.6,.6,0xff2030,o.x+4,o.h+4,o.z-4,true)}else if(i%3===1)box(5,2,4,0x3a3160,o.x-3,o.h+1,o.z);else if(i%7===2)box(12,4,.4,[0xff3d9a,0x47e5ff,0xffb02e][i%3],o.x,o.h+3,o.z,true)});
+// настроение и память
+const moods=['в отличном настроении','задумчивая','уставшая','игривая','немного грустная'];
+const moodOf=g=>moods[(S.day*7+g.n.charCodeAt(0)+g.n.length)%moods.length];
+function hello(g){S.last=S.last||{};const was=S.last[g.n],love=S.love[g.n]||0;S.last[g.n]=S.day;
+  let t=was===undefined?'«Мы знакомы? Ну, попробуй удивить».':S.day-was>=3?'«Ты куда пропал? Я уже решила, что забыл».':(S.dating||[]).includes(g.n)?'«Привет, любимый. Я думала о тебе».':love>=40?'«Рада тебя видеть. Как прошла ночь?»':greet[Math.random()*greet.length|0];
+  return t+' (Сейчас она '+moodOf(g)+'.)'}
+// пара скучает, если о ней забыть
+let lastDay=0;setInterval(()=>{if(!ready||S.day===lastDay)return;if(lastDay)(S.dating||[]).forEach(n=>{if(S.day-((S.last||{})[n]??S.day)>=3){S.love[n]=Math.max(0,(S.love[n]||0)-7);toast(n+' скучает и обижается. Загляни к ней.')}});lastDay=S.day;save()},1500);
+// финальные главы историй
+[['Алиса','«Я взяла два билета к морю. Едешь?»','Еду. Расскажи, когда.','Посмотрим как-нибудь.'],['Марина','«Мне дали отпуск. Впервые хочу провести его не одна».','Составим план вместе.','Отоспись лучше.'],['Вика','«Сегодня мой первый большой концерт. Трясусь».','Я в зале. Смотри на меня.','Главное не облажайся.'],['Диана','«Я выставляю свою картину. Никто не знает, что она моя».','Покажи. Мне важно, что ты чувствовала.','За сколько продашь?'],['Соня','«Мои стихи хотят напечатать. А вдруг засмеют?»','Пусть. Первым куплю я.','Могут и засмеять.'],['Кира','«Зал открылся. Останешься после всех?»','Останусь. Отметим, чем захочешь.','Мне завтра рано.']].forEach(([n,...q])=>stories[n].s.push(q));
+// ответы без ключа: по ключевым словам
+const replies=[
+ [/дура|тупая|отстань|заткнись|уродин/i,-3,['Так со мной не разговаривают.','Обидно. Я, пожалуй, помолчу.']],
+ [/привет|здравствуй|добрый|хай/i,1,['Привет! Как проходит твоя ночь?','Привет. Рада, что написал.']],
+ [/красив|милая|нравишься|классн|шикарн/i,2,['Приятно слышать. Умеешь ты.','Ты всем так говоришь? Ладно, засчитано.']],
+ [/как (ты|дела)|настроени/i,1,['Сегодня я {mood}. А ты как?','Я {mood}, если честно. Расскажи лучше про себя.']],
+ [/гулять|кино|кофе|свидан|встрет/i,1,['Звучит неплохо. Позови меня на свидание, выберем место.','Я не против. Только без опозданий.']],
+ [/люблю|скучал/i,2,['Не торопись с такими словами… но мне тепло.','Я тоже о тебе думала.']],
+ [/прости|извини/i,1,['Ладно, проехали.','Хорошо, что ты это сказал.']],
+ [/работ|занима|увлека|мечта/i,1,['Обо мне так: {trait}. А о чём мечтаешь ты?','Это долгая история. Спроси при встрече, по душам.']]];
+function localReply(g,text){const pick=a=>a[Math.random()*a.length|0];
+  const hit=replies.find(r=>r[0].test(text));
+  const line=hit?pick(hit[2]):pick(['Интересно. И что дальше?','Хм, расскажи подробнее.','Даже не знаю, что сказать. А ты сам как думаешь?','Неожиданно. Продолжай.']);
+  return {reply:line.replace('{mood}',moodOf(g)).replace('{trait}',g.t),delta:hit?hit[1]:0}}
+// переписка с ИИ
+const logs={};
+function chat(g){const log=logs[g.n]=logs[g.n]||[];focus=g.m;g.m.rotation.y=0;
+  win(log.slice(-4).map(m=>(m.role==='user'?'Ты: ':g.n+': ')+m.content).join('\n\n')||g.n+' ждёт, что ты скажешь.',[]);focus=g.m;
+  const w=$('win'),inp=document.createElement('input'),send=document.createElement('button');w.style.whiteSpace='pre-line';
+  inp.maxLength=300;inp.placeholder='Твоё сообщение…';inp.style.cssText='width:100%;padding:12px;margin-top:10px;border-radius:10px;border:1px solid #ff8ac7;background:#100b20;color:#fff;font:16px system-ui;user-select:text';
+  inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')send.click()};send.textContent='Отправить';
+  send.onclick=async()=>{const text=inp.value.trim();if(!text)return;send.disabled=true;send.textContent='Она печатает…';
+    try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Init-Data':window.Telegram?.WebApp?.initData||''},body:JSON.stringify({name:g.n,love:S.love[g.n]||0,mood:moodOf(g),dating:(S.dating||[]).includes(g.n),history:[...log.slice(-8),{role:'user',content:text}]})});
+      if(!r.ok&&r.status!==503)throw r.status;const j=r.ok?await r.json():localReply(g,text);log.push({role:'user',content:text},{role:'assistant',content:j.reply});
+      S.chats=S.chats||{};const k=g.n+S.day;S.chats[k]=(S.chats[k]||0)+1;if(S.chats[k]<=5)S.love[g.n]=Math.max(0,Math.min(100,(S.love[g.n]||0)+j.delta));save();
+      if(focus===g.m&&w.style.display==='block'){chat(g);say('«'+j.reply+'»',g.m)}}
+    catch(e){send.disabled=false;send.textContent='Не получилось. Ещё раз'}};
+  w.append(inp,send)}
 $('act').onclick=()=>target&&target[1]();
 api().then(d=>{
   if(d&&typeof d==='object')Object.assign(S,d);
   S.xp=S.xp||0;S.claimedDay=S.claimedDay||0;S.weather=S.weather||'auto';
   paint();if(Array.isArray(S.pos)&&S.pos.length>=2)me.position.set(Number(S.pos[0])||0,0,Number(S.pos[1])||0);
   ready=true;hud();
-  setInterval(()=>{const q=[Math.round(me.position.x),Math.round(me.position.z)];if(String(q)!==String(S.pos)){S.pos=q;save()}},10000);
+  setInterval(()=>{const q=[Math.round(me.position.x),Math.round(me.position.z)];if(q[0]>300)return;if(String(q)!==String(S.pos)){S.pos=q;save()}},10000);
 }).catch(e=>{
   console.warn('[AFTER DARK] Initial save load failed:',e);
   // Игра всё равно запускается локально; при доступном API прогресс можно будет сохранить позже.

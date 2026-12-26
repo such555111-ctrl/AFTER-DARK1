@@ -1,4 +1,5 @@
-import os, hmac, hashlib, json, time
+import os, hmac, hashlib, json, time, re
+import urllib.request
 from contextlib import closing
 from urllib.parse import parse_qsl
 import psycopg2
@@ -37,6 +38,9 @@ def telegram_user_id():
         abort(403)
     if user_id <= 0 or time.time() - auth_date > 86400 or auth_date > time.time() + 60:
         abort(403)
+    owner = os.environ.get("OWNER_ID")
+    if owner and user_id != int(owner):
+        abort(403)
     return user_id
 
 
@@ -74,3 +78,55 @@ def save():
         return jsonify(ok=True)
     row = query("SELECT data FROM save WHERE id=%s", (user_id,))
     return jsonify(row[0] if row else None)
+
+
+# Персонажи: все взрослые. Возраст и характер задаёт сервер, а не клиент.
+GIRLS = {"Алиса": (24, "дерзкая, любит уверенных"), "Марина": (29, "спокойная, работает в клинике"),
+         "Вика": (26, "весёлая, выступает со стендапом"), "Диана": (31, "сдержанная, владеет галереей"),
+         "Соня": (23, "мечтательная, пишет стихи"), "Кира": (28, "спортивная, открывает свой зал")}
+GIRLS.update({n: (22 + i, "посетительница ночного клуба с живым характером") for i, n in
+              enumerate(["Лера", "Ника", "Ева", "Мила", "Яна", "Злата", "Арина", "Кристина"])})
+
+
+@app.post("/api/chat")
+def chat():
+    user_id = telegram_user_id()
+    owner = os.environ.get("OWNER_ID")
+    key = os.environ.get("ANTHROPIC_API_KEY")
+    if not owner or not key:  # платный ключ доступен только владельцу
+        abort(503)
+    if user_id != int(owner):
+        abort(403)
+    try:
+        data = request.get_json()
+        name, love = data["name"], int(data["love"])
+        age, trait = GIRLS[name]
+        history = [{"role": "assistant" if m["role"] == "assistant" else "user",
+                    "content": str(m["content"])[:600]} for m in data["history"][-9:]]
+        while history and history[0]["role"] != "user":
+            history.pop(0)
+    except (KeyError, ValueError, TypeError):
+        abort(400)
+    system = (f"Ты играешь {name}, взрослую женщину {age} лет в игре о ночном городе. Характер: {trait}. "
+              f"Настроение: {str(data.get('mood'))[:40]}. Симпатия к собеседнику {love}/100. "
+              f"{'Вы встречаетесь.' if data.get('dating') else 'Вы не пара.'} "
+              "Отвечай по-русски, живо, 1-3 короткими предложениями. У тебя свои желания и границы: "
+              "можешь спорить, отказывать, обижаться. Лёгкий флирт уместен, откровенных и сексуальных "
+              "сцен нет: если к ним ведут, мягко уводи разговор. Если собеседник пишет о настоящей беде "
+              "или опасности, выйди из роли и по-доброму посоветуй обратиться за помощью. "
+              "В конце добавь оценку его последней реплики: [+3], [+1], [0] или [-3].")
+    body = json.dumps({"model": "claude-haiku-5-5", "max_tokens": 250,
+                       "system": system, "messages": history}).encode()
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", body,
+                                 {"x-api-key": key, "anthropic-version": "2023-06-01",
+                                  "content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            text = "".join(b.get("text", "") for b in json.load(r)["content"])
+    except (OSError, ValueError, KeyError):
+        app.logger.exception("chat failed")
+        abort(502)
+    mark = re.search(r"\[([+-]?\d)\]", text)
+    delta = max(-3, min(3, int(mark.group(1)))) if mark else 0
+    reply = re.sub(r"\s*\[[+-]?\d\]", "", text).strip() or "…"
+    return jsonify(reply=reply, delta=delta)
