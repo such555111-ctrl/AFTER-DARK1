@@ -199,18 +199,99 @@ const close=()=>{$('win').style.display='none';focus=null};
 function win(text,btns){if(focus)say(text,focus);const w=$('win');w.textContent=text;w.style.display='block';
   [...btns,['Уйти',close]].forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;w.append(b)})}
 function night(text){const m=text.split('\n').pop();if(m.includes('«'))say(m,(girls.find(g=>m.startsWith(g.n))||{}).m);close();const f=$('fade');f.textContent=text;f.style.opacity=1;f.style.pointerEvents='auto';dest=null;jx=jy=0;setTimeout(()=>{f.style.opacity=0;f.style.pointerEvents='none';S.day++;hud();save()},3000)}
+
+// Романтические сцены 18+: только взрослые персонажи, взаимное согласие и художественная цензура.
+let activeRomance=null;
+function romanceBreath(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    const ctx=new AC(),length=Math.floor(ctx.sampleRate*1.6),buf=ctx.createBuffer(1,length,ctx.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*.18;
+    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+    src.buffer=buf;filter.type='lowpass';filter.frequency.value=650;
+    const now=ctx.currentTime;
+    gain.gain.setValueAtTime(.001,now);gain.gain.linearRampToValueAtTime(.018,now+.35);
+    gain.gain.setValueAtTime(.018,now+.8);gain.gain.exponentialRampToValueAtTime(.001,now+1.5);
+    src.connect(filter).connect(gain).connect(ctx.destination);src.start(now);src.stop(now+1.55);
+    setTimeout(()=>ctx.close().catch(()=>{}),1900);
+  }catch(e){console.warn('Romance ambience unavailable:',e)}
+}
+function romanceOverlay(g){
+  const old=document.getElementById('romance-scene');if(old)old.remove();
+  const style=document.createElement('style');style.id='romance-style';
+  style.textContent=`
+  #romance-scene{position:fixed;z-index:30;inset:0;background:radial-gradient(ellipse at 50% 40%,#503052 0%,#160d24 58%,#05030b 100%);display:flex;align-items:center;justify-content:center;padding:22px;text-align:center;overflow:hidden}
+  #romance-scene .room{position:absolute;inset:0;background:linear-gradient(180deg,#100b20aa 0%,transparent 35%,#080611 100%)}
+  #romance-scene .moon{position:absolute;right:12%;top:12%;width:70px;height:70px;border-radius:50%;background:#ffe5cb;box-shadow:0 0 55px #ffb6c977;opacity:.7}
+  #romance-scene .bed{position:absolute;left:8%;right:8%;bottom:9%;height:34%;border-radius:48% 48% 16px 16px;background:linear-gradient(165deg,#74516f,#30203f 60%,#191324);box-shadow:0 -16px 50px #e58bc522,inset 0 12px 25px #e9b5d633;overflow:hidden}
+  #romance-scene .pillow{position:absolute;top:8%;width:32%;height:34%;border-radius:50%;background:#b88cae;filter:blur(3px);opacity:.8}
+  #romance-scene .pillow.one{left:16%}#romance-scene .pillow.two{right:16%}
+  #romance-scene .silhouette{position:absolute;bottom:25%;width:28%;height:27%;border-radius:48% 48% 35% 35%;background:linear-gradient(145deg,#211729,#100d19);filter:blur(8px);transform-origin:50% 90%;animation:romance-sway 2.8s ease-in-out infinite alternate}
+  #romance-scene .silhouette.one{left:24%;animation-delay:-.5s}#romance-scene .silhouette.two{right:24%;animation-delay:-1.3s}
+  #romance-scene .blanket{position:absolute;left:8%;right:8%;bottom:8%;height:28%;border-radius:55% 55% 14px 14px;background:linear-gradient(155deg,#a65c91,#51345e 65%,#241a35);filter:blur(2px);box-shadow:0 -8px 35px #f4a8d322;animation:blanket-wave 2.4s ease-in-out infinite alternate}
+  #romance-scene .copy{position:relative;z-index:2;max-width:460px;margin-top:-22vh;text-shadow:0 2px 15px #000}
+  #romance-scene .copy h2{font-size:23px;margin:0 0 12px}#romance-scene .copy p{line-height:1.55;color:#f5ddec}
+  #romance-scene .actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  #romance-scene button{position:relative;z-index:3;min-width:145px}
+  @keyframes romance-sway{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-9px) rotate(2deg)}}
+  @keyframes blanket-wave{from{transform:translateY(0) scaleY(.98)}to{transform:translateY(-5px) scaleY(1.03)}}
+  @media(prefers-reduced-motion:reduce){#romance-scene .silhouette,#romance-scene .blanket{animation:none}}
+  `;
+  document.head.appendChild(style);
+  const root=document.createElement('section');root.id='romance-scene';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');
+  root.innerHTML=`<div class="room"></div><div class="moon"></div><div class="bed"><div class="pillow one"></div><div class="pillow two"></div></div><div class="silhouette one"></div><div class="silhouette two"></div><div class="blanket"></div><div class="copy"><h2>Тихая ночь вместе</h2><p id="romance-line">${g.n}: «Мне спокойно рядом с тобой. Давай просто побудем вместе».</p><div class="actions"><button id="romance-stop">Остановить сцену</button></div></div>`;
+  document.body.appendChild(root);
+  return root;
+}
+function finishRomance(g,completed){
+  if(!activeRomance)return;
+  clearTimeout(activeRomance.timer);activeRomance=null;
+  const root=document.getElementById('romance-scene');if(root)root.remove();
+  const style=document.getElementById('romance-style');if(style)style.remove();
+  if(!completed){toast('Вы остановились. Её границы уважают — отношения не пострадали.');focus=g.m;return}
+  S.love=S.love||{};S.love[g.n]=Math.min(100,(S.love[g.n]||0)+8);
+  S.mood=Math.min(100,(S.mood||50)+12);S.lastRomance={name:g.n,day:S.day};
+  awardXP(15,'Тёплый вечер вместе');
+  const f=$('fade');f.textContent=`Утро наступает незаметно…\n\n${g.n}: «Доброе утро. Я рада, что мы провели этот вечер вместе».\n\nОтношения +8 · Настроение +12`;f.style.opacity=1;f.style.pointerEvents='auto';
+  setTimeout(()=>{f.style.opacity=0;f.style.pointerEvents='none';S.day++;hud();save();toast('Новая глава отношений с '+g.n)},3200);
+}
+function startRomance(g,cost){
+  const root=romanceOverlay(g);
+  const lines=[
+    '«Мне нравится быть рядом с тобой».',
+    '«Давай никуда не спешить. Этот вечер только наш».',
+    '«Обними меня… Вот так. Мне хорошо».',
+    '«Спасибо, что слышишь меня».'
+  ];
+  let index=0;
+  const line=root.querySelector('#romance-line');
+  const stop=()=>finishRomance(g,false);
+  root.querySelector('#romance-stop').addEventListener('click',stop);
+  activeRomance={timer:null};
+  const tick=()=>{
+    if(!activeRomance)return;
+    if(index>=lines.length){finishRomance(g,true);return}
+    line.textContent=g.n+': '+lines[index];
+    say(g.n+': '+lines[index],g.m);romanceBreath();index++;
+    activeRomance.timer=setTimeout(tick,2300);
+  };
+  activeRomance.timer=setTimeout(tick,800);
+}
+
 function talk(g,msg){focus=g.m;focus.rotation.y=0;const love=S.love[g.n]||0;
   const b=lines.map(([t,e],i)=>[e+' '+t,()=>{if(g.last===S.day+'-'+i)return talk(g,'Это ты уже говорил. Попробуй другое.');g.last=S.day+'-'+i;
     const d=i===g.like?10+S.charm*2:3;S.love[g.n]=Math.min(100,love+d);if(d>5)awardXP(5,'Хороший разговор');save();talk(g,i===g.like?'«Ой, спасибо. Ты умеешь поднять настроение».':'«Хм, интересная мысль. Расскажи ещё».')}]);
   const date=(cost)=>{if(S.money<cost)return talk(g,'Не хватает денег.');
     if(cost===0&&love<60)return talk(g,'Сначала нужно лучше узнать друг друга.');
-    win(`${g.n}: «Я согласна провести с тобой вечер. Если передумаем — просто скажем об этом».`,
-      [['Продолжить вечер',()=>{S.money-=cost;awardXP(20,'Удачное свидание');save();night(`Вы вместе отправляетесь в уютный номер.\n\nКамера остаётся за дверью. Ночь проходит в доверии и нежности…\n\n${g.n}: ${stories[g.n].m}`)}],
-       ['Не сейчас',()=>talk(g,'Она улыбается: «Ничего страшного. В другой раз»')]])};
+    win(`${g.n}: «Я хочу провести с тобой вечер. Только если ты тоже этого хочешь. В любой момент мы можем остановиться».`,
+      [['💞 Согласиться',()=>{S.money-=cost;save();close();startRomance(g,cost)}],
+       ['Не сейчас',()=>talk(g,'Она улыбается: «Конечно. Спасибо, что спросил(а)»')]])};
   b.unshift(['🗣 Поговорить по душам',()=>story(g)]);
   b.push([`💵 Пригласить на вечер, ${g.price}$`,()=>date(g.price)]);
   b.push(['💐 Подарить цветы, 50$',()=>{S.gift=S.gift||{};if(S.gift[g.n]===S.day)return talk(g,'Цветы уже были этой ночью.');if(S.money<50)return talk(g,'Не хватает денег.');S.money-=50;S.gift[g.n]=S.day;S.love[g.n]=Math.min(100,love+8);awardXP(4,'Подарок');hud();save();talk(g,'Ей приятно.')}]);
-  if(love>=60)b.push(['💋 Позвать к себе',()=>date(0)]);
+  if(love>=60)b.push(['💞 Интимный вечер (18+)',()=>date(0)]);
   win(`${g.n}, ${g.a} лет (18+) — ${g.t}. Симпатия ${love}/100. ${msg||''}`,b)}
 function buy(cost,fn){if(S.money<cost)return win('Не хватает денег. Заработай в курьерке.',[]);S.money-=cost;fn();hud();save();close()}
 const road=()=>(Math.floor(Math.random()*6)-3)*30+15;
