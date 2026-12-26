@@ -1,8 +1,6 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="theme-color" content="#140b2e"><title>AFTER DARK — Night City</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}canvas{display:block}body{margin:0;overflow:hidden;background:#140b2e;color:#f6eefe;font:15px system-ui;touch-action:none;user-select:none}
 #hud{pointer-events:none;white-space:pre-line;position:fixed;top:10px;left:10px;right:10px;max-width:560px;text-shadow:0 2px 8px #000,0 0 12px #ff3d9a;background:linear-gradient(110deg,#10091fe8,#24113acc 75%,transparent);border:1px solid #ff8ac755;border-radius:14px;padding:12px 14px;line-height:1.55;backdrop-filter:blur(12px);font-weight:600;letter-spacing:.2px}
@@ -21,5 +19,39 @@ button:active{transform:scale(.98);filter:brightness(1.2)}
 #fade{position:fixed;inset:0;background:#000;display:grid;place-items:center;text-align:center;padding:30px;opacity:0;pointer-events:none;transition:opacity 1s}
 </style></head><body>
 <div id="hud">Загрузка…</div><div id="joy"></div><button id="act"></button><div id="win"></div><div id="fade"></div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="game.js"></script></body></html>
+<script>
+(async function bootAfterDark(){
+  const hud=document.getElementById('hud');
+  const status=(text)=>{if(hud)hud.textContent=text};
+  function loadScript(url,timeout=10000){
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');let done=false;
+      const timer=setTimeout(()=>finish(new Error('timeout')),timeout);
+      function finish(error){if(done)return;done=true;clearTimeout(timer);if(error)script.remove();error?reject(error):resolve()}
+      script.src=url;script.onload=()=>finish();script.onerror=()=>finish(new Error('load failed'));
+      document.head.appendChild(script);
+    });
+  }
+  // Telegram SDK is optional for rendering, but required for authenticated cloud saves.
+  try{await loadScript('https://telegram.org/js/telegram-web-app.js',7000)}catch(e){console.warn('Telegram SDK unavailable',e)}
+  const threeSources=[
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+    'https://unpkg.com/three@0.128.0/build/three.min.js'
+  ];
+  let threeReady=false;
+  for(const src of threeSources){
+    try{status('Загрузка графики…');await loadScript(src);if(window.THREE){threeReady=true;break}}catch(e){console.warn('Three.js source failed:',src)}
+  }
+  if(!threeReady){status('Не удалось загрузить 3D-библиотеку Three.js. Проверь интернет и нажми «Перезапустить» в Telegram.');return}
+  // GLTFLoader не обязателен: без внешних моделей используются встроенные персонажи.
+  const loaderSources=[
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+    'https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js'
+  ];
+  for(const src of loaderSources){try{await loadScript(src,7000);if(THREE.GLTFLoader)break}catch(e){console.warn('GLTFLoader unavailable:',src)}}
+  status('Создание ночного города…');
+  try{await loadScript('/game.js?build=1.4',15000)}
+  catch(e){status('Не удалось загрузить game.js. Обнови страницу и проверь деплой на Render.');console.error(e)}
+})();
+</script></body></html>

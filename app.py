@@ -42,12 +42,16 @@ def telegram_user_id():
 
 @app.get("/")
 def index():
-    return send_file(os.path.join(app.root_path, "index.html"))
+    response = send_file(os.path.join(app.root_path, "index.html"))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
 @app.get("/game.js")
 def js():
-    return send_file(os.path.join(app.root_path, "game.js"))
+    response = send_file(os.path.join(app.root_path, "game.js"))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
 @app.get("/<any(player,girl1,girl2,girl3,girl4,girl5,girl6):name>.glb")

@@ -1,8 +1,32 @@
-const $=id=>document.getElementById(id), tg=window.Telegram.WebApp;
-tg.ready(); tg.expand(); if(tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+const $=id=>document.getElementById(id);
+const tg=window.Telegram?.WebApp || {
+  initData:'', ready(){}, expand(){}, HapticFeedback:null,
+  showAlert(message){alert(message)}
+};
+try { tg.ready(); tg.expand(); if(tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch(e) { console.warn('Telegram WebApp init:',e); }
+
+// Ошибки, происходящие до запуска игрового цикла, больше не оставляют экран на «Загрузка…».
+let bootErrorShown=false;
+function showBootError(message){
+  if(bootErrorShown)return; bootErrorShown=true;
+  const hud=$('hud'); if(hud) hud.textContent='Не удалось запустить игру.\n'+message+'\nОбнови игру через меню Telegram.';
+  console.error('[AFTER DARK]',message);
+}
+window.addEventListener('error',e=>showBootError(e.message||'Ошибка JavaScript'));
+window.addEventListener('unhandledrejection',e=>showBootError(String(e.reason||'Ошибка загрузки')));
+
 let S={money:500,charm:1,car:false,color:0x47e5ff,love:{},day:1,xp:0,claimedDay:0,weather:'auto'}, driving=false, job=null, ready=false;
-const api=async(body)=>{const r=await fetch('/api/save',{method:body?'POST':'GET',headers:{'X-Init-Data':tg.initData,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});if(!r.ok)throw r.status;return r.json()};
-const save=()=>api(S).catch(()=>$('hud').textContent='Не удалось сохранить');
+const api=async(body)=>{
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
+  try{
+    const r=await fetch('/api/save',{method:body?'POST':'GET',headers:{'X-Init-Data':tg.initData||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:controller.signal,cache:'no-store'});
+    if(!r.ok)throw new Error(r.status===403?'Telegram не передал данные авторизации (открой игру кнопкой бота).':`Сервер сохранений ответил: ${r.status}`);
+    return await r.json();
+  }catch(e){if(e.name==='AbortError')throw new Error('Сервер сохранений не ответил за 12 секунд.');throw e}
+  finally{clearTimeout(timer)}
+};
+let saveWarningShown=false;
+const save=()=>api(S).catch(e=>{console.warn('[AFTER DARK] Save failed:',e);if(!saveWarningShown){saveWarningShown=true;toast('Не удалось сохранить прогресс. Проверь соединение с сервером.')}});
 const level=()=>1+Math.floor((S.xp||0)/100);
 const hud=()=>$('hud').textContent=`💵 ${S.money}$  ✨ харизма ${S.charm}  ⭐ ур. ${level()}  🌙 ночь ${S.day}`+(job?'  📦 доставь к жёлтому маяку':'')+(goals[S.goal||0]?`\n🎯 ${goals[S.goal||0][0]} (+${goals[S.goal||0][2]}$)`:'\n🏆 Все задания выполнены');
 
@@ -64,7 +88,7 @@ function person(c,x,z,hair,style=0){const g=new THREE.Group(),fem=hair!==undefin
     part(ball(.009),0xffffff,a*.095,2.648,.292,g,1,1,.35);
     const lid=part(new THREE.SphereGeometry(.058,16,12),skin,a*.105,2.657,.268,g,1,.02,.28);
     g.blinkParts.push({lid,base:.02});
-    const brow=part(new THREE.CapsuleGeometry(.012,.085,3,8),hc,a*.11,2.72,.252,g,1,1,.7);brow.rotation.z=-a*.12;
+    const brow=part(new THREE.CylinderGeometry(.012,.012,.085,8),hc,a*.11,2.72,.252,g,1,1,.7);brow.rotation.z=-a*.12;
   });
   part(new THREE.SphereGeometry(.025,12,8),skin,0,2.59,.286,g,.55,.8,.55);
   const smile=part(new THREE.TorusGeometry(.045,.007,6,16,Math.PI),0x8e4653,0,2.535,.274,g,1,.55,.35);smile.rotation.z=Math.PI;
@@ -387,5 +411,16 @@ if(THREE.GLTFLoader)[me,...girls.map(g=>g.m)].forEach((holder,i)=>new THREE.GLTF
 function animate(dt){actors.forEach(a=>{const next=a.holder.position.distanceTo(a.last)>.01?a.go:a.idle;a.last.copy(a.holder.position);
   if(next&&next!==a.now){a.now.fadeOut(.2);next.reset().fadeIn(.2).play();a.now=next}a.mix.update(dt)})}
 $('act').onclick=()=>target&&target[1]();
-api().then(d=>{Object.assign(S,d||{});S.xp=S.xp||0;S.claimedDay=S.claimedDay||0;S.weather=S.weather||'auto';paint();if(S.pos)me.position.set(S.pos[0],0,S.pos[1]);ready=true;hud();setInterval(()=>{const q=[Math.round(me.position.x),Math.round(me.position.z)];if(String(q)!==String(S.pos)){S.pos=q;save()}},10000)}).catch(()=>$('hud').textContent='Нет доступа. Открой игру через своего бота.');
+api().then(d=>{
+  if(d&&typeof d==='object')Object.assign(S,d);
+  S.xp=S.xp||0;S.claimedDay=S.claimedDay||0;S.weather=S.weather||'auto';
+  paint();if(Array.isArray(S.pos)&&S.pos.length>=2)me.position.set(Number(S.pos[0])||0,0,Number(S.pos[1])||0);
+  ready=true;hud();
+  setInterval(()=>{const q=[Math.round(me.position.x),Math.round(me.position.z)];if(String(q)!==String(S.pos)){S.pos=q;save()}},10000);
+}).catch(e=>{
+  console.warn('[AFTER DARK] Initial save load failed:',e);
+  // Игра всё равно запускается локально; при доступном API прогресс можно будет сохранить позже.
+  ready=true;hud();
+  toast(e.message||'Сохранение временно недоступно. Игра запущена без синхронизации.');
+});
 requestAnimationFrame(loop);
