@@ -1,0 +1,17 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>After Dark</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+body{margin:0;overflow:hidden;background:#140b2e;color:#f6eefe;font:15px system-ui;touch-action:none;user-select:none}
+#hud{position:fixed;top:8px;left:12px;right:12px;text-shadow:0 0 6px #ff3d9a}
+#joy{position:fixed;left:24px;bottom:32px;width:120px;height:120px;border-radius:50%;border:2px solid #47e5ff88}
+button{font:inherit;color:#fff;background:#b0246f;border:0;border-radius:10px;padding:12px;margin-top:8px}
+#act{position:fixed;right:20px;bottom:56px;display:none}
+#win{position:fixed;left:10px;right:10px;bottom:10px;max-height:70vh;overflow:auto;background:#1f1140f2;border:1px solid #ff3d9a;border-radius:14px;padding:14px;display:none}
+#win button{display:block;width:100%}
+#fade{position:fixed;inset:0;background:#000;display:grid;place-items:center;text-align:center;padding:30px;opacity:0;pointer-events:none;transition:opacity 1s}
+</style></head><body>
+<div id="hud">Загрузка…</div><div id="joy"></div><button id="act"></button><div id="win"></div><div id="fade"></div>
+<script src="game.js"></script></body></html>
